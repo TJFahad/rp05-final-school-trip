@@ -18,6 +18,21 @@ Diriyah School Trip Seat Booking lets students in Riyadh book one of the 45 seat
 
 Try it in your browser: **[live demo](https://TJFahad.github.io/rp05-final-school-trip/)**. The demo also shows the weather in Diriyah on the trip day, with a tip such as bringing a jacket for the 7:30 bus.
 
+## How to add a change
+
+1. Open an issue for the change, then create a branch from it with your name, for example `tests-fahad`.
+
+2. Commit in small steps with clear messages (for example `Add TC3`), push the branch and open a pull request that fills in the template.
+
+3. Ask a teammate to review the pull request. Merge it only after the teammate approves and the Tests check is green, and never merge your own pull request.
+
+## Team
+
+Fahad Aloraini – Product Owner
+Fahad Aloraini – Software Developer
+Fahad Aloraini – QA Tester
+Fahad Aloraini – QA Engineer
+
 ## The rules
 
 | Rule | Value | In `rules.py` |

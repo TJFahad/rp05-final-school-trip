@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diriyah school trip booking</title>
+<meta name="claude:search" content="An interactive seat booking demo for a 45-seat school bus going on a trip to Diriyah (At-Turaif) in Riyadh, Saudi Arabia, with the trip-day weather for Diriyah. Students book seats on a top-down bus map, join a waiting list when the bus is full, and see bookings without parent consent held for 48 hours and then cancelled as you move the clock forward. A test bench runs the four boundary test cases against the buggy and the fixed rule and traces each line of the Python code.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Readex+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Plan: Diriyah mud-brick field with a Najdi crenellation edge, white bus body, palm-green confirmed seats, orange held seats, dashed free seats. Archivo for Latin, Readex Pro for Arabic. */
+:root{color-scheme:light dark;--mud:light-dark(#8a5a36,#5c3a22);--sand:#f7e9d6;--palm:#0b6e4f;--sun:#f2b33d;--ink:light-dark(#2b1d12,#f4efe8);--paper:light-dark(#ffffff,#1d1c19);--ground:light-dark(#f3f2ee,#121210);--line:light-dark(#d9d6cc,#3a3832);--mute:light-dark(#5f5b50,#b3aea2);--ok:light-dark(#1d4ed8,#7aa2ff);--held:light-dark(#d9480f,#ff8a4c);--bad:light-dark(#b42318,#ff6b5e);--pass:light-dark(#15703d,#5ad08a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{height:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-stretch:118%;line-height:1.05;margin:0}
+button,input,select{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#hero{background:var(--mud);color:var(--sand);position:relative;padding-bottom:calc(clamp(24px,4vw,56px) + 22px)}
+#hero::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:22px;background:linear-gradient(135deg,var(--ground) 33%,transparent 33.5%) 0 0/22px 22px,linear-gradient(225deg,var(--ground) 33%,transparent 33.5%) 0 0/22px 22px}
+#hero .ar{font:700 clamp(22px,3vw,30px)/1.2 "Readex Pro",sans-serif;display:block;margin-bottom:6px;color:var(--sun)}
+#hero header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px;margin-bottom:24px}
+#hero h1{font-size:clamp(32px,5vw,52px);font-weight:900}
+#hero header p{margin:0;font-weight:600}
+.stage{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);grid-template-areas:"bus card" "panes card";grid-template-rows:auto 1fr;gap:20px 24px;align-items:start}
+.stage>div:first-child{grid-area:bus}.stage>.panes{grid-area:panes}.stage>.card{grid-area:card}
+@media(max-width:980px){.stage{grid-template-columns:minmax(0,1fr);grid-template-areas:"bus" "card" "panes";grid-template-rows:auto}}
+.bus{position:relative;background:#fff;color:#2b1d12;border:3px solid #2b1d12;border-radius:40px 18px 18px 40px;padding:18px 22px 18px 18px;box-shadow:10px 10px 0 rgba(30,18,8,.55)}
+.tire{position:absolute;width:64px;height:15px;border-radius:8px;background:#2b1d12}
+.t1,.t2{top:-11px}.t3,.t4{bottom:-11px}.t1,.t3{left:15%}.t2,.t4{left:76%}
+.seats{display:grid;grid-template-columns:62px repeat(11,minmax(36px,46px));grid-template-rows:repeat(2,46px) 40px repeat(2,46px);gap:6px;justify-content:center}
+.front{grid-column:1;grid-row:1/6;position:relative;border-right:2px dashed #b9b5aa;margin-right:6px}
+.glass{position:absolute;left:-6px;top:8px;bottom:8px;width:12px;border-radius:8px;background:linear-gradient(#9ec9e8,#d8ecf8)}
+.steer{position:absolute;left:18px;top:8px;width:34px;height:34px;border-radius:50%;border:5px solid #2b1d12}
+.steer+span,.door{position:absolute;font-size:13px;font-weight:600;color:#5f5b50}
+.steer+span{left:14px;top:46px}
+.door{left:8px;bottom:6px;padding:4px 6px;border:2px solid #b9b5aa;border-radius:6px}
+.aisle{grid-column:2/12;grid-row:3;display:flex;align-items:center;justify-content:center;font-size:13px;color:#8a8679;letter-spacing:.02em}
+.seat{grid-column:var(--x);grid-row:var(--y);position:relative;border:2px dashed #9a968a;border-radius:9px 9px 6px 6px;background:#fff;color:#2b1d12;font-weight:700;font-size:13px;line-height:1;padding:0;display:grid;place-items:center;min-height:0;transition:transform .15s}
+.seat small{position:absolute;top:3px;left:5px;font-size:10px;font-weight:600;opacity:.7}
+.seat.ok{background:var(--palm);border:2px solid var(--palm);color:#fff}
+.seat.held{border:3px solid #d9480f;background:#fff4ec}
+.seat.held i{position:absolute;left:3px;right:3px;bottom:3px;height:4px;border-radius:2px;background:linear-gradient(90deg,#d9480f calc(var(--p)*100%),#f2d4c2 0)}
+.seat.mine::after{content:"";position:absolute;top:-6px;right:-6px;width:14px;height:14px;border-radius:50%;background:#2b1d12;border:2px solid #fff}
+.seat[aria-pressed=true]{outline:3px solid var(--sun);outline-offset:2px;transform:translateY(-2px)}
+.seat.pop{animation:pop .5s}
+@keyframes pop{40%{transform:scale(1.25)}}
+.counts{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:22px;font-weight:600;color:#fff}
+.counts b{font-size:22px;font-stretch:115%}
+.counts span{display:inline-flex;align-items:center;gap:8px}
+.panes{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr);gap:16px}
+@media(max-width:640px){.panes{grid-template-columns:minmax(0,1fr)}}
+.pane{background:var(--paper);color:var(--ink);border:2px solid #2b1d12;border-radius:14px;padding:16px 18px}
+.pane h3{font-size:17px;font-weight:800;margin-bottom:8px;font-stretch:108%}
+.pane h3 span{font-weight:500;font-size:13px;color:var(--mute);font-stretch:100%;margin-left:6px}
+.sw{width:16px;height:16px;border-radius:4px;display:inline-block}
+@media(max-width:640px){
+ .bus{border-radius:44px 44px 18px 18px;padding:16px 14px;max-width:340px;margin:0 auto}
+ .tire{width:15px;height:64px}
+ .t1,.t2{left:-11px;top:auto}.t3,.t4{left:auto;right:-11px;bottom:auto}.t1,.t3{top:15%}.t2,.t4{top:76%}
+ .seats{grid-template-rows:56px repeat(11,44px);grid-template-columns:repeat(2,44px) 38px repeat(2,44px)}
+ .seat{grid-column:var(--y);grid-row:var(--x)}
+ .front{grid-row:1;grid-column:1/6;border-right:0;border-bottom:2px dashed #b9b5aa;margin:0 0 6px}
+ .glass{left:8px;right:8px;top:-6px;bottom:auto;width:auto;height:12px}
+ .steer{left:6px;top:10px}.steer+span{left:46px;top:16px}
+ .door{left:auto;right:4px;bottom:auto;top:12px}
+ .aisle{grid-row:2/12;grid-column:3;writing-mode:vertical-rl}
+}
+</style>
+<section id="hero" class="band">
+ <div class="wrap">
+  <header>
+   <div><span class="ar" lang="ar" dir="rtl">رحلة الدرعية</span><h1>Diriyah school trip</h1></div>
+   <p id="tripline">Bus to At-Turaif, Diriyah. 45 seats.</p>
+  </header>
+  <div class="stage">
+   <div>
+    <div class="bus" id="bus">
+     <span class="tire t1"></span><span class="tire t2"></span><span class="tire t3"></span><span class="tire t4"></span>
+     <div class="seats" id="seats">
+      <div class="front"><div class="glass"></div><div class="steer"></div><span>Driver</span><div class="door">Door</div></div>
+      <div class="aisle">Aisle</div>
+     </div>
+    </div>
+    <div class="counts" id="counts"></div>
+   </div>
+   <div class="panes">
+    <div class="pane"><h3>Waiting list</h3><ol id="wl"></ol></div>
+    <div class="pane"><h3>What happened <span>time left before the trip</span></h3><ul id="log"></ul></div>
+   </div>
+<style>
+.card{background:var(--paper);color:var(--ink);border-radius:14px;padding:22px;border:2px solid #2b1d12}
+.card h2{font-size:26px;font-weight:850;margin-bottom:12px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.facts div{border-radius:10px;background:var(--ground);padding:10px 12px}
+.facts dt{font-size:13px;color:var(--mute)}
+.facts dd{margin:0;font-weight:800;font-size:19px;font-stretch:112%}
+.facts .shut dd{color:var(--bad)}
+.wx{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--sun) 16%,var(--paper));margin:-4px 0 16px}
+.wx svg{width:40px;height:40px}
+.wx b{display:block;font-size:15px}
+.wx span{font-size:14px;color:var(--mute);display:block;line-height:1.4}
+label{display:block;font-weight:600;margin-bottom:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row input{flex:1 1 160px;font-size:16px;padding:10px 12px;min-height:46px;border:2px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink)}
+.btn{min-height:46px;padding:10px 18px;border-radius:10px;border:2px solid #2b1d12;background:#2b1d12;color:var(--sand);font-weight:800;font-stretch:110%}
+.btn:hover{background:#000}
+.ghost{background:transparent;color:var(--ink);border-color:var(--ink);font-weight:700}
+.ghost:hover{background:var(--ground)}
+.ghost:disabled{opacity:.4;cursor:default}
+#msg{margin:14px 0 0;padding:12px 14px;border-radius:10px;font-weight:600;border-left:6px solid var(--ok);background:var(--ground)}
+#msg.held{border-color:var(--held)}#msg.bad{border-color:var(--bad)}#msg.wait{border-color:#7c3aed}
+#msg:empty{display:none}
+.sub{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.sub h3{font-size:17px;font-weight:800;margin-bottom:8px;font-stretch:108%}
+#seatinfo p{margin:0 0 10px}
+#wl{margin:0;padding-left:22px}
+#wl:empty::before{content:"Nobody is waiting.";margin-left:-22px;color:var(--mute)}
+#log{list-style:none;margin:0;padding:0;font-size:14px;max-height:232px;overflow:auto}
+#log li{padding:6px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:8px}
+#log time{color:var(--mute);font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mute);margin:12px 0 0}
+</style>
+   <aside class="card" aria-label="Booking">
+    <h2>Book a seat</h2>
+    <dl class="facts">
+     <div><dt>Trip leaves in</dt><dd id="leaves"></dd></div>
+     <div id="closebox"><dt>Booking closes in</dt><dd id="closes"></dd></div>
+    </dl>
+    <div class="wx" id="wx" aria-live="polite">
+     <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="8" fill="#f2b33d"/><g stroke="#f2b33d" stroke-width="3" stroke-linecap="round"><path d="M20 3v5M20 32v5M3 20h5M32 20h5M8 8l3.5 3.5M28.5 28.5L32 32M8 32l3.5-3.5M28.5 11.5L32 8"/></g></svg>
+     <div><b id="wxt">Diriyah on trip day</b><span id="wxd">Loading the forecast…</span></div>
+    </div>
+    <form id="bookform">
+     <label for="name">Student name</label>
+     <div class="row"><input id="name" autocomplete="off" placeholder="For example, Saad" maxlength="24"><button class="btn" id="book" type="submit">Book a seat</button></div>
+    </form>
+    <p id="msg" role="status" aria-live="polite"></p>
+    <div class="sub" id="seatinfo"><h3>Seat</h3><p>Tap a seat on the bus to see who has it, or pick a free seat before you book.</p></div>
+    <div class="sub">
+     <h3>Move the clock</h3>
+     <div class="row"><button class="ghost btn" id="h6" type="button">+6 hours</button><button class="ghost btn" id="d1" type="button">+1 day</button><button class="ghost btn" id="undo" type="button">Undo</button><button class="ghost btn" id="reset" type="button">Start over</button></div>
+    </div>
+    <p class="note">Sample students and times. Nothing is saved: the page keeps everything in your browser.</p>
+   </aside>
+  </div>
+ </div>
+</section>
+
+<style>
+#lab{background:var(--paper)}
+#lab .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px;margin-bottom:22px}
+#lab h2{font-size:clamp(28px,4vw,44px);font-weight:900}
+#lab .head p{margin:8px 0 0;max-width:62ch;color:var(--mute)}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:12px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--ink);padding:10px 16px;min-height:46px;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.labgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:28px}
+@media(max-width:900px){.labgrid{grid-template-columns:minmax(0,1fr)}}
+.score{display:flex;align-items:baseline;gap:14px;margin-bottom:12px}
+.score b{font-size:48px;font-weight:900;font-stretch:120%;line-height:1}
+.score span{font-weight:700}
+.tests{width:100%;border-collapse:collapse;font-size:15px}
+.tests th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:6px 8px;border-bottom:2px solid var(--ink)}
+.tests td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.tests tr{cursor:pointer}
+.tests tr:hover td{background:var(--ground)}
+.tests tr.sel td{background:color-mix(in srgb,var(--sun) 28%,transparent)}
+.tests code{font-size:14px;white-space:nowrap}
+.res{font-weight:800}
+.res.p{color:var(--pass)}.res.f{color:var(--bad)}
+.tests .id{font-weight:800;white-space:nowrap}
+.try{margin-top:22px;padding:16px;border-radius:12px;background:var(--ground)}
+.try h3{font-size:18px;margin-bottom:10px;font-weight:800}
+.try .row input{flex:none}
+.try .row label{margin:0;display:flex;flex-direction:column;gap:4px;font-size:14px;flex:1 1 120px}
+.try select,.try input[type=number]{font-size:16px;min-height:44px;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink)}
+.try .chk{flex-direction:row!important;align-items:center;gap:8px!important;min-height:44px;align-self:end}
+.try .chk input{width:22px;height:22px}
+#out{margin:12px 0 0;font-size:18px;font-weight:800}
+#steps{margin:8px 0 0;padding-left:20px;font-size:15px}
+.code{background:#2b1d12;color:#efece3;border-radius:12px;padding:14px 0;overflow-x:auto;font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.code ol{margin:0;padding:0;list-style:none;counter-reset:l;min-width:max-content}
+.code li{counter-increment:l;padding:0 16px 0 0;white-space:pre}
+.code li::before{content:counter(l);display:inline-block;width:3.2em;padding-right:1em;text-align:right;color:#8a8679}
+.code li.hit{background:rgba(242,179,61,.18);box-shadow:inset 4px 0 #f2b33d}
+.code li.bug{background:rgba(255,107,94,.22);box-shadow:inset 4px 0 #ff6b5e}
+.code li.fixd{background:rgba(90,208,138,.2);box-shadow:inset 4px 0 #5ad08a}
+.code .k{color:#f2b33d}.code .s{color:#9fd8a8}.code .c{color:#8a8679}.code .n{color:#ffa07a}.code .f{color:#9ec9e8}
+.cap{font-size:14px;color:var(--mute);margin:8px 0 0}
+</style>
+<section id="lab" class="band">
+ <div class="wrap">
+  <div class="head">
+   <div>
+    <h2>Test bench</h2>
+    <p>The four test cases from the workbook, run against the code in <code>rules.py</code>. Switch to the starter code to see TC3 catch the bug, then pick any row to trace it line by line.</p>
+   </div>
+   <div class="seg" role="group" aria-label="Code version">
+    <button type="button" id="v24" aria-pressed="false">Starter: 24 h</button>
+    <button type="button" id="v48" aria-pressed="true">Fixed v1.0.0: 48 h</button>
+   </div>
+  </div>
+  <div class="labgrid">
+   <div>
+    <div class="score"><b id="score"></b><span id="scoretxt"></span></div>
+    <div class="scroll"><table class="tests"><thead><tr><th>Case</th><th>Call</th><th>Expected</th><th>Result</th></tr></thead><tbody id="tbody"></tbody></table></div>
+    <div class="try">
+     <h3>Try your own inputs</h3>
+     <div class="row">
+      <label>Function<select id="fn"><option value="can_book">can_book</option><option value="booking_status">booking_status</option></select></label>
+      <label id="la">booked_seats<input id="a" type="number" min="-5" max="60" value="47"></label>
+      <label id="lb">days_before_trip<input id="b" type="number" min="-5" max="400" value="10"></label>
+      <label class="chk" id="lc"><input id="c" type="checkbox"> has_consent</label>
+     </div>
+     <p id="out"></p>
+     <ol id="steps"></ol>
+    </div>
+   </div>
+   <div>
+    <div class="code" aria-label="rules.py"><ol id="code">
+<li><span class="c">"""Rules for booking a seat on a school trip."""</span></li>
+<li></li>
+<li><span class="n">BUS_SEATS</span> = <span class="f">45</span></li>
+<li><span class="n">BOOKING_CLOSES_DAYS_BEFORE</span> = <span class="f">3</span></li>
+<li><span class="n">CONSENT_HOLD_HOURS</span> = <span class="f">48</span></li>
+<li></li>
+<li></li>
+<li><span class="k">def</span> <span class="f">can_book</span>(booked_seats: int, days_before_trip: int) -&gt; str:</li>
+<li><span class="c">    """Return what happens when a student tries to book.</span></li>
+<li><span class="c"></span></li>
+<li><span class="c">    "closed"       booking closed 3 days before the trip</span></li>
+<li><span class="c">    "waiting_list" the bus is full, so she joins the waiting list</span></li>
+<li><span class="c">    "booked"       she gets a seat</span></li>
+<li><span class="c">    """</span></li>
+<li>    <span class="k">if</span> days_before_trip &lt; <span class="n">BOOKING_CLOSES_DAYS_BEFORE</span>:</li>
+<li>        <span class="k">return</span> <span class="s">"closed"</span></li>
+<li>    <span class="k">if</span> booked_seats &gt;= <span class="n">BUS_SEATS</span>:</li>
+<li>        <span class="k">return</span> <span class="s">"waiting_list"</span></li>
+<li>    <span class="k">return</span> <span class="s">"booked"</span></li>
+<li></li>
+<li></li>
+<li><span class="k">def</span> <span class="f">booking_status</span>(has_consent: bool, hours_since_booking: int) -&gt; str:</li>
+<li><span class="c">    """Return a booking's status.</span></li>
+<li><span class="c"></span></li>
+<li><span class="c">    "confirmed" parental consent was given</span></li>
+<li><span class="c">    "held"      no consent yet, and the 48 hours are not over</span></li>
+<li><span class="c">    "cancelled" no consent, and the 48 hours are over</span></li>
+<li><span class="c">    """</span></li>
+<li>    <span class="k">if</span> has_consent:</li>
+<li>        <span class="k">return</span> <span class="s">"confirmed"</span></li>
+<li>    <span class="k">if</span> hours_since_booking &lt; <span class="n">CONSENT_HOLD_HOURS</span>:</li>
+<li>        <span class="k">return</span> <span class="s">"held"</span></li>
+<li>    <span class="k">return</span> <span class="s">"cancelled"</span></li>
+    </ol></div>
+    <p class="cap" id="codecap"></p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+footer{background:#2b1d12;color:#efece3;font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px}
+footer a{color:#f2b33d}
+</style>
+<footer class="band" style="padding-block:22px">
+ <div class="wrap"><span>Diriyah School Trip Seat Booking v1.0.0. The page uses the same rules as <code>rules.py</code>: 45 seats, booking closes 3 days before the trip, 48-hour consent hold. Weather: Open-Meteo.</span><a id="repolink" href="https://github.com/TJFahad/rp05-final-school-trip">Source code on GitHub</a></div>
+</footer>
+
+<script>
+{
+const RULES = { seats: 45, closesDays: 3, holdHours: 48 };
+
+function canBook(booked, days) {
+  if (days < RULES.closesDays) return "closed";
+  if (booked >= RULES.seats) return "waiting_list";
+  return "booked";
+}
+function bookingStatus(consent, hours, hold = RULES.holdHours) {
+  if (consent) return "confirmed";
+  if (hours < hold) return "held";
+  return "cancelled";
+}
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const NAMES = ["Abdullah","Mohammed","Khalid","Saad","Faisal","Turki","Nawaf","Rakan","Ziyad","Yazeed","Omar","Saud","Majed","Bader","Meshal","Naif","Hamad","Sultan","Abdulaziz","Talal","Waleed","Nasser","Ibrahim","Yousef","Hussam","Raed","Anas","Ammar","Bandar","Mansour","Fares","Hatem","Osama","Ali","Hassan","Salman","Mazen","Riyad","Adel","Tamim","Jaber","Ayman","Hisham"];
+const HELD = { 3: 46, 9: 30, 15: 12, 27: 40, 33: 2, 41: 20 };
+const FREE = [23, 38];
+
+/* The trip leaves at 7:30 on the morning six days from today, Riyadh time on this device. */
+const LOADED = new Date();
+const TRIP = new Date(LOADED.getFullYear(), LOADED.getMonth(), LOADED.getDate() + 6, 7, 30);
+const START_HOURS = Math.round((TRIP - LOADED) / 36e5);
+const tripDay = TRIP.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+
+function fresh() {
+  const bookings = [];
+  let n = 0;
+  for (let s = 1; s <= RULES.seats; s++) {
+    if (FREE.includes(s)) continue;
+    const held = s in HELD;
+    bookings.push({ seat: s, name: NAMES[n++], consent: !held, hours: held ? HELD[s] : 60, mine: false });
+  }
+  return { toTrip: START_HOURS, bookings, waiting: [], log: [{ t: START_HOURS, k: "", x: "43 of 45 seats booked for the Diriyah trip. 6 bookings still wait for a parent's consent." }], sel: null };
+}
+
+let S = fresh();
+let undo = [];
+const save = () => { undo.push(JSON.stringify(S)); if (undo.length > 40) undo.shift(); };
+
+const days = () => Math.floor(S.toTrip / 24);
+const fmt = h => h <= 0 ? "now" : (Math.floor(h / 24) ? Math.floor(h / 24) + " d " : "") + (h % 24) + " h";
+const at = s => S.bookings.find(b => b.seat === s);
+const initials = n => n.trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+function log(x, k = "") { S.log.unshift({ t: S.toTrip, k, x }); S.log = S.log.slice(0, 40); }
+
+function pos(s) {
+  if (s > 40) return { x: 12, y: s - 40 };
+  const c = Math.floor((s - 1) / 4), r = (s - 1) % 4;
+  return { x: c + 2, y: [1, 2, 4, 5][r] };
+}
+
+const seatsEl = $("seats");
+for (let s = 1; s <= RULES.seats; s++) {
+  const p = pos(s);
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "seat"; b.id = "s" + s; b.dataset.s = s;
+  b.style.setProperty("--x", p.x); b.style.setProperty("--y", p.y);
+  b.setAttribute("aria-pressed", "false");
+  seatsEl.appendChild(b);
+}
+
+let lastPop = null;
+function draw() {
+  for (let s = 1; s <= RULES.seats; s++) {
+    const el = $("s" + s), b = at(s);
+    el.className = "seat";
+    el.setAttribute("aria-pressed", String(S.sel === s));
+    if (!b) { el.innerHTML = "<span>" + s + "</span>"; el.setAttribute("aria-label", "Seat " + s + ", free"); continue; }
+    const st = bookingStatus(b.consent, b.hours);
+    el.classList.add(st === "confirmed" ? "ok" : "held");
+    if (b.mine) el.classList.add("mine");
+    const left = Math.max(0, RULES.holdHours - b.hours);
+    el.style.setProperty("--p", (left / RULES.holdHours).toFixed(3));
+    el.innerHTML = "<small>" + s + "</small><span>" + esc(initials(b.name)) + "</span>" + (st === "held" ? "<i></i>" : "");
+    el.setAttribute("aria-label", "Seat " + s + ", " + b.name + ", " + (st === "confirmed" ? "confirmed" : "held, " + left + " hours left for consent"));
+    el.title = b.name;
+  }
+  if (lastPop) { $("s" + lastPop)?.classList.add("pop"); lastPop = null; }
+
+  const ok = S.bookings.filter(b => b.consent).length, held = S.bookings.length - ok, free = RULES.seats - S.bookings.length;
+  $("counts").innerHTML =
+    '<span><i class="sw" style="background:#0b6e4f;outline:2px solid #fff"></i><b>' + ok + '</b> confirmed</span>' +
+    '<span><i class="sw" style="background:#fff4ec;border:3px solid #d9480f"></i><b>' + held + '</b> waiting for consent</span>' +
+    '<span><i class="sw" style="background:#fff;border:2px dashed #8a5a36"></i><b>' + free + '</b> free</span>' +
+    '<span><b>' + S.waiting.length + '</b> on the waiting list</span>';
+
+  $("leaves").textContent = S.toTrip > 0 ? fmt(S.toTrip) : "The bus has left";
+  const open = days() >= RULES.closesDays;
+  $("closebox").classList.toggle("shut", !open);
+  $("closebox").querySelector("dt").textContent = open ? "Booking closes in" : "Booking";
+  $("closes").textContent = open ? fmt(S.toTrip - (RULES.closesDays * 24 - 1)) : "Closed";
+
+  $("wl").innerHTML = S.waiting.map(n => "<li>" + esc(n) + "</li>").join("");
+  $("log").innerHTML = S.log.map(l => "<li><time>" + (l.t > 0 ? fmt(l.t) : "Trip day") + "</time><span>" + esc(l.x) + "</span></li>").join("");
+  $("undo").disabled = !undo.length;
+  $("h6").disabled = $("d1").disabled = S.toTrip <= 0;
+
+  const info = $("seatinfo");
+  if (!S.sel) { info.innerHTML = "<h3>Seat</h3><p>Tap a seat on the bus to see who has it, or pick a free seat before you book.</p>"; return; }
+  const b = at(S.sel);
+  if (!b) { info.innerHTML = "<h3>Seat " + S.sel + "</h3><p>This seat is free. Type a name and press Book a seat to take it.</p>"; return; }
+  const st = bookingStatus(b.consent, b.hours), left = RULES.holdHours - b.hours;
+  info.innerHTML = "<h3>Seat " + S.sel + ": " + esc(b.name) + "</h3><p>" +
+    (st === "confirmed" ? "Confirmed. A parent gave consent." : "Held. No parent consent yet: booked " + b.hours + " h ago, " + left + " h left before it is cancelled.") +
+    '</p><div class="row">' + (st === "held" ? '<button class="btn" type="button" data-act="consent">Parent gave consent</button>' : "") +
+    '<button class="ghost btn" type="button" data-act="cancel">Cancel booking</button></div>';
+}
+
+function say(text, kind) { const m = $("msg"); m.textContent = text; m.className = kind || ""; }
+
+function freeSeat() {
+  if (S.sel && !at(S.sel)) return S.sel;
+  for (let s = 1; s <= RULES.seats; s++) if (!at(s)) return s;
+  return null;
+}
+
+function promote(seat) {
+  if (!S.waiting.length) return;
+  const name = S.waiting.shift();
+  S.bookings.push({ seat, name, consent: false, hours: 0, mine: false });
+  log("Seat " + seat + " went to " + name + ", first on the waiting list. The 48-hour consent hold starts now.");
+}
+
+$("bookform").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = $("name").value.trim();
+  if (!name) { say("Type the student's name first.", "bad"); $("name").focus(); return; }
+  const r = canBook(S.bookings.length, days());
+  save();
+  if (r === "closed") {
+    undo.pop();
+    say("Booking is closed. It closes " + RULES.closesDays + " days before the trip, and the bus leaves in " + fmt(Math.max(S.toTrip, 0)) + ".", "bad");
+    return;
+  }
+  if (r === "waiting_list") {
+    S.waiting.push(name);
+    log(name + " joined the waiting list as number " + S.waiting.length + ": all 45 seats are booked.");
+    say("The bus is full. " + name + " is number " + S.waiting.length + " on the waiting list.", "wait");
+  } else {
+    const seat = freeSeat();
+    S.bookings.push({ seat, name, consent: false, hours: 0, mine: true });
+    S.sel = seat; lastPop = seat;
+    log(name + " booked seat " + seat + ". A parent has 48 hours to give consent.");
+    say("Seat " + seat + " is booked for " + name + ". A parent has 48 hours to give consent, or the booking is cancelled.", "held");
+  }
+  $("name").value = "";
+  draw();
+});
+
+seatsEl.addEventListener("click", e => {
+  const b = e.target.closest(".seat"); if (!b) return;
+  const s = +b.dataset.s;
+  S.sel = S.sel === s ? null : s;
+  draw();
+});
+
+$("seatinfo").addEventListener("click", e => {
+  const a = e.target.closest("[data-act]"); if (!a) return;
+  const b = at(S.sel); if (!b) return;
+  save();
+  if (a.dataset.act === "consent") {
+    b.consent = true;
+    log("A parent gave consent for " + b.name + ": seat " + b.seat + " is confirmed.");
+    say("Seat " + b.seat + " is confirmed for " + b.name + ".");
+  } else {
+    S.bookings = S.bookings.filter(x => x !== b);
+    log(b.name + " cancelled seat " + b.seat + ".");
+    say("Seat " + b.seat + " is free again.");
+    promote(b.seat);
+  }
+  draw();
+});
+
+function tick(h) {
+  save();
+  const wasOpen = days() >= RULES.closesDays;
+  S.toTrip = Math.max(0, S.toTrip - h);
+  const gone = [];
+  S.bookings.forEach(b => { b.hours += h; if (bookingStatus(b.consent, b.hours) === "cancelled") gone.push(b); });
+  S.bookings = S.bookings.filter(b => !gone.includes(b));
+  gone.sort((a, b) => a.seat - b.seat).forEach(b => {
+    log("Seat " + b.seat + ": " + b.name + "'s booking was cancelled. No parent consent after 48 hours.", "bad");
+    promote(b.seat);
+  });
+  if (days() < RULES.closesDays && wasOpen && !S.log.some(l => l.k === "closed")) log("Booking closed: the trip is less than 3 days away.", "closed");
+  say(gone.length ? gone.length + (gone.length > 1 ? " bookings were" : " booking was") + " cancelled: no consent after 48 hours." : "The clock moved " + (h === 24 ? "1 day" : h + " hours") + " forward.", gone.length ? "bad" : "");
+  draw();
+}
+$("h6").addEventListener("click", () => tick(6));
+$("d1").addEventListener("click", () => tick(24));
+$("undo").addEventListener("click", () => { if (!undo.length) return; S = JSON.parse(undo.pop()); say("Undone."); draw(); });
+$("reset").addEventListener("click", () => { save(); S = fresh(); say("Started over with the sample trip."); draw(); });
+
+/* ---------- Diriyah weather on trip day (Open-Meteo, no key needed) ---------- */
+$("tripline").textContent = "Bus to At-Turaif, Diriyah. Leaves " + tripDay + " at 7:30. 45 seats.";
+const WX_TEXT = c => c === 0 ? "clear sky" : c <= 2 ? "mostly sunny" : c === 3 ? "cloudy" : c <= 48 ? "fog" : c <= 57 ? "drizzle" : c <= 67 ? "rain" : c <= 77 ? "snow" : c <= 82 ? "showers" : "thunderstorms";
+function showWx(w, live) {
+  const tips = [];
+  if (w.min <= 14) tips.push("Cold at 7:30: bring a jacket.");
+  if (w.max >= 35) tips.push("Hot: bring water and a cap.");
+  if (w.rain >= 40) tips.push("Rain likely: check with the school before you leave.");
+  if (w.wind >= 35) tips.push("Windy, dust is possible: a mask helps.");
+  if (!tips.length) tips.push("Good weather for walking around At-Turaif.");
+  $("wxt").textContent = "Diriyah on " + tripDay + ": " + WX_TEXT(w.code) + ", " + Math.round(w.max) + "° / " + Math.round(w.min) + "°";
+  $("wxd").textContent = tips.join(" ") + (live ? " Live forecast from Open-Meteo." : " Sample forecast: the live one loads on GitHub Pages.");
+}
+(async () => {
+  const ymd = TRIP.getFullYear() + "-" + String(TRIP.getMonth() + 1).padStart(2, "0") + "-" + String(TRIP.getDate()).padStart(2, "0");
+  try {
+    const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=24.7343&longitude=46.5759&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&timezone=Asia%2FRiyadh&forecast_days=8");
+    if (!r.ok) throw new Error(r.status);
+    const d = (await r.json()).daily, i = d.time.indexOf(ymd);
+    if (i < 0) throw new Error("no day");
+    showWx({ code: d.weather_code[i], max: d.temperature_2m_max[i], min: d.temperature_2m_min[i], rain: d.precipitation_probability_max?.[i] ?? 0, wind: d.wind_speed_10m_max?.[i] ?? 0 }, true);
+  } catch (e) {
+    showWx({ code: 0, max: 21, min: 9, rain: 0, wind: 14 }, false);
+  }
+})();
+
+/* ---------- Test bench ---------- */
+const CASES = [
+  { id: "Example", fn: "can_book", a: [20, 10], exp: "booked" },
+  { id: "TC1", fn: "can_book", a: [44, 10], exp: "booked", why: "edge value: the last free seat" },
+  { id: "TC2", fn: "can_book", a: [45, 10], exp: "waiting_list", why: "just past the edge: the bus is full" },
+  { id: "Example", fn: "booking_status", a: [true, 5], exp: "confirmed" },
+  { id: "TC3", fn: "booking_status", a: [false, 47], exp: "held", why: "just before the 48-hour limit" },
+  { id: "TC4", fn: "booking_status", a: [false, 48], exp: "cancelled", why: "exactly at the 48-hour limit" }
+];
+let hold = 48, pick = 4;
+const py = v => typeof v === "boolean" ? (v ? "True" : "False") : typeof v === "string" ? '"' + v + '"' : String(v);
+const run = c => c.fn === "can_book" ? canBook(c.a[0], c.a[1]) : bookingStatus(c.a[0], c.a[1], hold);
+
+function trace(fn, a) {
+  const L = [], st = [];
+  if (fn === "can_book") {
+    const [bk, d] = a;
+    L.push(15); st.push("Line 15: " + d + " < " + RULES.closesDays + " is " + py(d < RULES.closesDays));
+    if (d < RULES.closesDays) { L.push(16); st.push('Line 16: returns "closed"'); return { L, st, r: "closed" }; }
+    L.push(17); st.push("Line 17: " + bk + " >= " + RULES.seats + " is " + py(bk >= RULES.seats));
+    if (bk >= RULES.seats) { L.push(18); st.push('Line 18: returns "waiting_list"'); return { L, st, r: "waiting_list" }; }
+    L.push(19); st.push('Line 19: returns "booked"'); return { L, st, r: "booked" };
+  }
+  const [c, h] = a;
+  L.push(29); st.push("Line 29: has_consent is " + py(c));
+  if (c) { L.push(30); st.push('Line 30: returns "confirmed"'); return { L, st, r: "confirmed" }; }
+  L.push(5, 31); st.push("Line 31: " + h + " < CONSENT_HOLD_HOURS, which is " + h + " < " + hold + ", is " + py(h < hold));
+  if (h < hold) { L.push(32); st.push('Line 32: returns "held"'); return { L, st, r: "held" }; }
+  L.push(33); st.push('Line 33: returns "cancelled"'); return { L, st, r: "cancelled" };
+}
+
+function drawLab() {
+  $("v24").setAttribute("aria-pressed", String(hold === 24));
+  $("v48").setAttribute("aria-pressed", String(hold === 48));
+  const line5 = $("code").children[4];
+  line5.innerHTML = '<span class="n">CONSENT_HOLD_HOURS</span> = <span class="f">' + hold + "</span>";
+  let pass = 0;
+  $("tbody").innerHTML = CASES.map((c, i) => {
+    const got = run(c), ok = got === c.exp; if (ok) pass++;
+    return '<tr data-i="' + i + '"' + (i === pick ? ' class="sel"' : "") + '><td class="id">' + c.id + "</td><td><code>" + c.fn + "(" + c.a.map(py).join(", ") + ")</code>" +
+      (c.why ? '<br><span class="cap" style="margin:0">' + c.why + "</span>" : "") + "</td><td><code>" + py(c.exp) + '</code></td><td class="res ' + (ok ? "p" : "f") + '">' +
+      (ok ? "Pass" : "Fail: got <code>" + py(got) + "</code>") + "</td></tr>";
+  }).join("");
+  $("score").textContent = pass + "/" + CASES.length;
+  $("score").style.color = pass === CASES.length ? "var(--pass)" : "var(--bad)";
+  $("scoretxt").textContent = pass === CASES.length ? "tests pass" : CASES.length - pass + " test fails: the bug is on line 5";
+
+  const fn = $("fn").value, isB = fn === "can_book";
+  $("la").firstChild.textContent = isB ? "booked_seats" : "hours_since_booking";
+  $("lb").style.display = isB ? "" : "none";
+  $("lc").style.display = isB ? "none" : "";
+  const a = isB ? [+$("a").value || 0, +$("b").value || 0] : [$("c").checked, +$("a").value || 0];
+  const t = trace(fn, a);
+  $("out").textContent = fn + "(" + a.map(py).join(", ") + ") returns " + py(t.r);
+  $("steps").innerHTML = t.st.map(s => "<li>" + esc(s) + "</li>").join("");
+  [...$("code").children].forEach((li, i) => {
+    li.classList.toggle("hit", t.L.includes(i + 1));
+    li.classList.toggle("bug", i === 4 && hold === 24);
+    li.classList.toggle("fixd", i === 4 && hold === 48);
+  });
+  $("codecap").textContent = hold === 24
+    ? "Line 5 is the bug: the rule says 48 hours, the starter code says 24."
+    : "Line 5 is the only line the fix changed: 24 became 48.";
+}
+function load(i) {
+  pick = i; const c = CASES[i];
+  $("fn").value = c.fn;
+  if (c.fn === "can_book") { $("a").value = c.a[0]; $("b").value = c.a[1]; }
+  else { $("c").checked = c.a[0]; $("a").value = c.a[1]; }
+  drawLab();
+}
+$("tbody").addEventListener("click", e => { const r = e.target.closest("tr"); if (r) load(+r.dataset.i); });
+$("v24").addEventListener("click", () => { hold = 24; drawLab(); });
+$("v48").addEventListener("click", () => { hold = 48; drawLab(); });
+["fn", "a", "b", "c"].forEach(id => $(id).addEventListener("input", () => { pick = -1; drawLab(); }));
+
+const hot = window.claude?.hot;
+if (hot) {
+  hot.snapshot(() => ({ S, hold, pick }));
+  hot.ready(d => { if (d && d.S) { S = d.S; hold = d.hold || 48; pick = d.pick ?? 4; } draw(); load(pick >= 0 ? pick : 4); });
+} else { draw(); load(4); }
+}
+</script>
+</body>
+</html>

@@ -29,9 +29,14 @@ Try it in your browser: **[live demo](https://TJFahad.github.io/rp05-final-schoo
 ## Team
 
 Fahad Aloraini – Product Owner
+
 Fahad Aloraini – Software Developer
+
 Fahad Aloraini – QA Tester
+
 Fahad Aloraini – QA Engineer
+
+This is an individual project, so one student covers all four roles.
 
 ## The rules
 
